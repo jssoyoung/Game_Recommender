@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gamermart's Video Game Recommender</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        #heatmapContainer { width: 80%; height: 400px; margin: 20px auto; }
+        #genreHeatmap { width: 100%; height: 100%; }
+        #heatmapLegend { display: flex; justify-content: center; margin-top: 10px; font-size: 14px; }
+        .legend-item { display: flex; align-items: center; margin: 0 5px; }
+        .legend-color { width: 20px; height: 20px; margin-right: 5px; border: 1px solid #000; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🎮 Gamermart's Video Game Recommender 🎮</h1>
+
+    <!-- Code to display the drop-down menu for the genres -->
+    <div class="form-container">
+        <form method="POST">
+            <label for="genre1">Primary Genre:</label>
+            <select name="genre1" id="genre1">
+                <option value="">-- None --</option>
+                {% for g in genres if g != 'and' %}
+                    <option value="{{ g }}" {% if selected_genres|length>0 and g.lower()==selected_genres[0] %}selected{% endif %}>{{ g }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="genre2">Secondary Genre:</label>
+            <select name="genre2" id="genre2">
+                <option value="">-- None --</option>
+                {% for g in genres if g != 'and' %}
+                    <option value="{{ g }}" {% if selected_genres|length>1 and g.lower()==selected_genres[1] %}selected{% endif %}>{{ g }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="genre3">Tertiary Genre:</label>
+            <select name="genre3" id="genre3">
+                <option value="">-- None --</option>
+                {% for g in genres if g != 'and' %}
+                    <option value="{{ g }}" {% if selected_genres|length>2 and g.lower()==selected_genres[2] %}selected{% endif %}>{{ g }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">Find Games</button>
+        </form>
+    </div>
+
+    {% if show_chart %}
+        <canvas id="genrePieChart" width="400" height="400"></canvas>
+        <canvas id="avgRatingChart" width="600" height="400"></canvas>
+    {% endif %}
+
+    <!-- Code for the results page after genres are inputted -->
+    {% if filtered_games %}
+        <h2>Results for: {{ selected_genres | map('title') | join(', ') }}</h2>
+
+        <button id="showHeatmapBtn" type="button">Show heatmap of correlated genres</button>
+
+        <div id="heatmapContainer" style="display:none; overflow-x:auto;">
+            <canvas id="genreHeatmap"></canvas>
+            <div id="heatmapLegend">
+                <div class="legend-item"><div class="legend-color" style="background-color: rgba(0, 123, 255,0.3)"></div>Low</div>
+                <div class="legend-item"><div class="legend-color" style="background-color: rgba(150, 100, 200,0.6)"></div>Medium</div>
+                <div class="legend-item"><div class="legend-color" style="background-color: rgba(255, 0, 0,0.8)"></div>High</div>
+            </div>
+        </div>
+
+        <div class="results-container">
+            {% for game in filtered_games %}
+                <div class="game-card">
+                    <h3>{{ game.title }}</h3>
+                    <p><strong>Genre:</strong> {{ game.genre }}</p>
+                    <p><strong>Rating:</strong> {{ game.rating }}</p>
+                    <a href="{{ url_for('game_detail', game_id=game.gameId) }}">
+                        <button type="button">Read More</button>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+
+        <form method="GET" action="/">
+            <button type="submit">Back to Home</button>
+        </form>
+    {% endif %}
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@1.2.0/dist/chartjs-chart-matrix.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+
+<!-- Code for pie chart and bar graph -->
+<script>
+{% if show_chart %}
+const pieCtx = document.getElementById('genrePieChart').getContext('2d');
+const genreCounts = {{ genre_counts | tojson }};
+new Chart(pieCtx, {
+    type:'pie',
+    data:{
+        labels:Object.keys(genreCounts),
+        datasets:[{
+            data:Object.values(genreCounts),
+            backgroundColor:[
+                '#FF6384','#36A2EB','#FFCE56','#8A2BE2','#00FA9A','#FF7F50','#6495ED','#FF69B4',
+                '#FFD700','#40E0D0','#D2691E','#ADFF2F','#7B68EE','#FF4500','#20B2AA','#BA55D3',
+                '#87CEFA','#FF6347','#00CED1','#9400D3'
+            ]
+        }]
+    },
+    options:{
+        plugins:{
+            legend:{ position:'right' },
+            datalabels:{
+                formatter:(value,ctx)=>{
+                    let sum=ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);
+                    return (value/sum*100).toFixed(1)+'%';
+                },
+                color:'#fff'
+            }
+        }
+    },
+    plugins:[ChartDataLabels]
+});
+
+const barCtx = document.getElementById('avgRatingChart').getContext('2d');
+const genreAvgRating = {{ genre_avg_rating | tojson }};
+new Chart(barCtx, {
+    type:'bar',
+    data:{
+        labels:Object.keys(genreAvgRating),
+        datasets:[{
+            label:'Average Rating',
+            data:Object.values(genreAvgRating),
+            backgroundColor:'#36A2EB'
+        }]
+    },
+    options:{
+        responsive:true,
+        plugins:{
+            legend:{display:false},
+            datalabels:{
+                anchor:'end',
+                align:'end',
+                color:'#000',
+                formatter:(v)=>v.toFixed(2)
+            }
+        },
+        scales:{ y:{beginAtZero:true,max:5} }
+    },
+    plugins:[ChartDataLabels]
+});
+{% endif %}
+</script>
+
+<!-- Code for heatmap -->
+<script>
+{% if filtered_games %}
+const heatmapBtn = document.getElementById("showHeatmapBtn");
+const heatmapContainer = document.getElementById("heatmapContainer");
+let genreHeatmapChart = null;
+
+function renderHeatmap() {
+    const canvas = document.getElementById("genreHeatmap");
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    const heatmapData = {{ heatmap_data | tojson | safe }};
+    const primaryGenres = {{ selected_genres | tojson | safe }};
+
+    if (!heatmapData || Object.keys(heatmapData).length === 0) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.font = "16px Arial";
+        ctx.fillText("No correlated genres found.", 10, 50);
+        return;
+    }
+
+    if (genreHeatmapChart) {
+        genreHeatmapChart.destroy();
+        genreHeatmapChart = null;
+    }
+
+    requestAnimationFrame(() => {
+        const correlated = Object.entries(heatmapData);
+        const correlatedGenres = correlated.map(([g,_]) => g);
+        const maxVal = Math.max(...correlated.map(([_,v]) => v));
+
+        const matrixData = [];
+        primaryGenres.forEach((primaryGenre) => {
+            correlated.forEach(([g,v]) => {
+                matrixData.push({ x: g, y: primaryGenre, v: v });
+            });
+        });
+
+        genreHeatmapChart = new Chart(ctx, {
+            type: 'matrix',
+            data: {
+                datasets: [{
+                    label: "Genre Correlation",
+                    data: matrixData,
+                    backgroundColor: c => {
+                        const v = c.dataset.data[c.dataIndex].v;
+                        const op = maxVal ? v / maxVal : 0;
+                        const r = Math.floor(255 * op);
+                        const g = Math.floor(200 * (1 - op));
+                        const b = Math.floor(255 * (1 - op));
+                        return `rgba(${r},${g},${b},0.8)`;
+                    },
+                    width: ({chart}) => chart.chartArea ? chart.chartArea.width / correlatedGenres.length - 5 : 20,
+                    height: ({chart}) => chart.chartArea ? chart.chartArea.height / primaryGenres.length - 5 : 20
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { type: 'category', labels: correlatedGenres, offset: true },
+                    y: { type: 'category', labels: primaryGenres, offset: true }
+                },
+                plugins: {
+                    legend:{ display:false },
+                    title:{ display:true, text:"Heatmap of Correlated Genres" },
+                    tooltip:{
+                        callbacks:{
+                            label: c => {
+                                const d = c.dataset.data[c.dataIndex];
+                                return `${d.y} → ${d.x}: ${d.v}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    });
+}
+
+heatmapBtn.addEventListener("click", () => {
+    const hidden = heatmapContainer.style.display === "none";
+    if (hidden) {
+        heatmapContainer.style.display = "block";
+        setTimeout(renderHeatmap, 50);
+    } else {
+        heatmapContainer.style.display = "none";
+        if (genreHeatmapChart) {
+            genreHeatmapChart.destroy();
+            genreHeatmapChart = null;
+        }
+    }
+});
+{% endif %}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!-- This is the page that explains the details about a selected game -->
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{{ game.title }} - Details</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <h1>{{ game.title }}</h1>
+  <p><strong>Genre:</strong> {{ game.genre }}</p>
+  <p><strong>Rating:</strong> {{ game.rating }}</p>
+  <p><strong>Release Date:</strong> {{ game.releaseDate }}</p>
+  <p><strong>Team:</strong> {{ game.team }}</p>
+  <p><strong>Number Listed:</strong> {{ game.numListed }}</p>
+  <p><strong>Number of Reviews:</strong> {{ game.numReviews }}</p>
+  <p><strong>Summary:</strong> {{ game.summary }}</p>
+  <p><strong>Reviews:</strong> {{ game.reviews }}</p>
+
+  <a href="{{ url_for('home') }}"><button>Back to Results</button></a>
+</body>
+</html>
